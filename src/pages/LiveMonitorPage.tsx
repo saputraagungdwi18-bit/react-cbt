@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { Card, PageHeader, Badge, btnCls, inputCls } from "../components/ui";
 
@@ -24,9 +25,8 @@ type ExamOpt = {
 };
 
 type Msg = { ok: boolean; text: string };
-
 export default function LiveMonitorPage() {
-  const [userId, setUserId] = useState("");
+  const [, setUserId] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [ready, setReady] = useState(false);
   const [exams, setExams] = useState<ExamOpt[]>([]);
