@@ -75,12 +75,12 @@ export default function LoginPage() {
                   className="absolute left-4 top-1/2 -translate-y-1/2 text-indigo-200"
                 />
                 <input
-                  type="email"
+                  type="text"
                   required
                   autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nama@sekolah.sch.id"
+                  placeholder="NIP atau email"
                   className={inputCls}
                 />
               </div>
