@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
@@ -29,7 +29,7 @@ function Guarded({
 }: {
   isAdmin: boolean;
   allowed: boolean;
-  children: JSX.Element;
+  children: ReactNode;
 }) {
   if (isAdmin || allowed) return children;
   return <Navigate to="/" replace />;

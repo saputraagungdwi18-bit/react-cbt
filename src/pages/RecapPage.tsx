@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "../lib/supabase";
 import { Card, PageHeader, btnCls, inputCls } from "../components/ui";
