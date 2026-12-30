@@ -14,7 +14,6 @@ import {
   BookOpen,
   CalendarClock,
   Activity,
-  ClipboardCheck,
   FileSpreadsheet,
   LogOut,
   Lock,
