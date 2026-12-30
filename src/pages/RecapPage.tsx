@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
 import autoTable from "jspdf-autotable";
 import { supabase } from "../lib/supabase";
 import { Card, PageHeader, btnCls, inputCls } from "../components/ui";
@@ -138,26 +138,157 @@ export default function RecapPage() {
     `rekap-${exam?.classes?.name ?? "kelas"}-${exam?.subjects?.name ?? "mapel"}-${exam?.title ?? "ujian"}`;
 
   const exportXlsx = (ext: "xlsx" | "csv") => {
-    const ws = XLSX.utils.json_to_sheet(
-      rows.map((r) => ({
-        Peringkat: r.rank,
-        NIS: r.nis,
-        Nama: r.name,
-        "Nilai PG": r.score ?? "",
-        "Total Poin PG": totalPts,
-        Status: r.status,
-        Dikumpulkan: fmtDate(r.submitted),
-      })),
+    if (ext === "csv") {
+      const ws = XLSX.utils.json_to_sheet(
+        rows.map((r) => ({
+          Peringkat: r.rank,
+          NIS: r.nis,
+          Nama: r.name,
+          "Nilai PG": r.score ?? "",
+          "Total Poin PG": totalPts,
+          Status: r.status,
+          Dikumpulkan: fmtDate(r.submitted),
+        })),
+      );
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Rekap");
+      XLSX.writeFile(wb, `${baseName()}.csv`, { bookType: "csv" });
+      return;
+    }
+
+    const TABLE_HEAD = 10; // baris header tabel (1-based)
+    const lastRow = TABLE_HEAD + rows.length;
+
+    const aoa: (string | number)[][] = [
+      ["REKAP NILAI UJIAN"],
+      [`Ujian: ${exam?.title ?? "-"}`],
+      [`Kelas: ${exam?.classes?.name ?? "-"}`],
+      [`Mapel: ${exam?.subjects?.name ?? "-"}`],
+      [
+        `Total poin PG: ${totalPts}`,
+        "",
+        "",
+        `Dicetak: ${new Date().toLocaleString("id-ID")}`,
+      ],
+      [],
+      ["Peserta selesai", "Rata-rata", "Tertinggi", "Terendah"],
+      [submitted.length, avg === "-" ? "-" : Number(avg), max, min],
+      [],
+      [
+        "Peringkat",
+        "NIS",
+        "Nama",
+        "Nilai PG",
+        "Total Poin PG",
+        "Status",
+        "Dikumpulkan",
+      ],
+      ...rows.map((r) => [
+        r.rank,
+        r.nis,
+        r.name,
+        r.score ?? "-",
+        totalPts,
+        r.status,
+        fmtDate(r.submitted),
+      ]),
+    ];
+
+    const ws: any = XLSX.utils.aoa_to_sheet(aoa);
+
+    const thin = { style: "thin", color: { rgb: "CBD5E1" } };
+    const border = { top: thin, bottom: thin, left: thin, right: thin };
+    const set = (addr: string, st: Record<string, any>) => {
+      if (!ws[addr]) ws[addr] = { t: "s", v: "" };
+      ws[addr].s = { ...(ws[addr].s ?? {}), ...st };
+    };
+    const HEAD = {
+      font: { bold: true, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "1E2A8A" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border,
+    };
+    const COLS = ["A", "B", "C", "D", "E", "F", "G"];
+
+    // Judul dan informasi ujian
+    set("A1", {
+      font: { bold: true, sz: 14, color: { rgb: "1E2A8A" } },
+      alignment: { horizontal: "center", vertical: "center" },
+    });
+    ["A2", "A3", "A4", "A5"].forEach((a) =>
+      set(a, { font: { sz: 11, color: { rgb: "334155" } } }),
     );
+    set("D5", {
+      font: { sz: 11, color: { rgb: "334155" } },
+      alignment: { horizontal: "right" },
+    });
+
+    // Ringkasan
+    ["A7", "B7", "C7", "D7"].forEach((a) => set(a, HEAD));
+    ["A8", "B8", "C8", "D8"].forEach((a) =>
+      set(a, {
+        font: { bold: true, sz: 13, color: { rgb: "0F172A" } },
+        alignment: { horizontal: "center", vertical: "center" },
+        border,
+      }),
+    );
+
+    // Header tabel
+    COLS.forEach((col) => set(`${col}${TABLE_HEAD}`, HEAD));
+
+    // Isi tabel: baris bergantian, nama rata kiri, nilai ditebalkan
+    rows.forEach((_, i) => {
+      const R = TABLE_HEAD + 1 + i;
+      COLS.forEach((col) => {
+        set(`${col}${R}`, {
+          border,
+          alignment: {
+            horizontal: col === "C" ? "left" : "center",
+            vertical: "center",
+          },
+          ...(i % 2 === 1 ? { fill: { fgColor: { rgb: "F5F7FB" } } } : {}),
+          ...(col === "D"
+            ? { font: { bold: true, color: { rgb: "1E2A8A" } } }
+            : {}),
+        });
+      });
+    });
+
+    // Lebar kolom, gabungan sel judul, tinggi baris judul
+    ws["!cols"] = [
+      { wch: 10 },
+      { wch: 14 },
+      { wch: 34 },
+      { wch: 12 },
+      { wch: 15 },
+      { wch: 16 },
+      { wch: 20 },
+    ];
+    ws["!rows"] = [{ hpt: 24 }];
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } },
+      { s: { r: 2, c: 0 }, e: { r: 2, c: 6 } },
+      { s: { r: 3, c: 0 }, e: { r: 3, c: 6 } },
+      { s: { r: 4, c: 0 }, e: { r: 4, c: 2 } },
+      { s: { r: 4, c: 3 }, e: { r: 4, c: 6 } },
+    ];
+
+    // Header tabel tetap terlihat saat di-scroll, dan ada filter otomatis
+    ws["!views"] = [
+      {
+        state: "frozen",
+        ySplit: TABLE_HEAD,
+        topLeftCell: `A${TABLE_HEAD + 1}`,
+        activePane: "bottomLeft",
+      },
+    ];
+    ws["!autofilter"] = { ref: `A${TABLE_HEAD}:G${lastRow}` };
+
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Rekap");
-    XLSX.writeFile(
-      wb,
-      `${baseName()}.${ext}`,
-      ext === "csv" ? { bookType: "csv" } : undefined,
-    );
+    XLSX.writeFile(wb, `${baseName()}.xlsx`, { cellStyles: true });
   };
-
   const exportPdf = async () => {
     setBusy(true);
     const { jsPDF: JsPDF } = await import("jspdf");
