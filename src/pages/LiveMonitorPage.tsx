@@ -25,6 +25,7 @@ type ExamOpt = {
 };
 
 type Msg = { ok: boolean; text: string };
+type LockedRow = { id: string; name: string; nis: string; leave: number };
 export default function LiveMonitorPage() {
   const [, setUserId] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
@@ -34,6 +35,7 @@ export default function LiveMonitorPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [msg, setMsg] = useState<Msg | null>(null);
+  const [lockedRows, setLockedRows] = useState<LockedRow[]>([]);
 
   // Admin melihat semua ujian. Guru hanya melihat ujian yang dibuatnya sendiri.
   const loadExams = useCallback(async () => {
@@ -83,7 +85,41 @@ export default function LiveMonitorPage() {
         text: "Tidak bisa memuat data: " + error.message,
       });
     setRows((data ?? []) as Row[]);
+
+    // Siswa yang terkunci karena keluar layar 3 kali
+    const { data: lk } = await supabase
+      .from("exam_attempts")
+      .select("id,leave_count,profiles(full_name,nis)")
+      .eq("exam_id", examId)
+      .eq("status", "locked");
+    setLockedRows(
+      ((lk ?? []) as any[]).map((x) => ({
+        id: x.id,
+        name: x.profiles?.full_name ?? "-",
+        nis: x.profiles?.nis ?? "-",
+        leave: x.leave_count ?? 0,
+      })),
+    );
   }, [examId]);
+
+  const unlock = async (id: string, name: string) => {
+    if (
+      !confirm(
+        `Buka akses ujian untuk ${name}? Hitungan keluar layar akan direset.`,
+      )
+    )
+      return;
+    const { error } = await supabase.rpc("unlock_attempt", {
+      p_attempt_id: id,
+    });
+    if (error)
+      return setMsg({
+        ok: false,
+        text: "Gagal membuka akses: " + error.message,
+      });
+    setMsg({ ok: true, text: `Akses ujian ${name} dibuka.` });
+    load();
+  };
 
   // Realtime: perubahan attempt, jawaban, atau log keluar memicu muat ulang
   useEffect(() => {
@@ -297,6 +333,32 @@ export default function LiveMonitorPage() {
               </p>
             </div>
           </div>
+
+          {lockedRows.length > 0 && (
+            <Card title={`Siswa terkunci (${lockedRows.length})`}>
+              <ul className="divide-y divide-slate-100">
+                {lockedRows.map((x) => (
+                  <li
+                    key={x.id}
+                    className="flex items-center justify-between gap-4 py-3"
+                  >
+                    <div>
+                      <p className="font-medium text-slate-800">{x.name}</p>
+                      <p className="text-xs text-slate-400">
+                        {x.nis} • keluar layar {x.leave}/3
+                      </p>
+                    </div>
+                    <button
+                      className={btnCls()}
+                      onClick={() => unlock(x.id, x.name)}
+                    >
+                      Buka akses
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           <Card>
             <div className="overflow-x-auto">
