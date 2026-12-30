@@ -12,12 +12,12 @@ import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import ClassesPage from "./pages/ClassesPage";
 import UsersPage from "./pages/UsersPage";
-import PengawasanPage from "./pages/PengawasanPage";
 import QuestionBankPage from "./pages/QuestionBankPage";
 import ExamsPage from "./pages/ExamsPage";
 import LiveMonitorPage from "./pages/LiveMonitorPage";
 import RecapPage from "./pages/RecapPage";
 import SettingsPage from "./pages/SettingsPage";
+import SupervisorsPage from "./pages/SupervisorsPage";
 
 type Profile = { full_name: string; role: string };
 
@@ -154,13 +154,10 @@ export default function App() {
           }
         />
         <Route
-          path="/pengawasan"
+          path="/pengawas-ujian"
           element={
-            <Guarded
-              isAdmin={isAdmin}
-              allowed={teacherMenu.menu_pengawasan_guru}
-            >
-              <PengawasanPage />
+            <Guarded isAdmin={isAdmin} allowed={false}>
+              <SupervisorsPage />
             </Guarded>
           }
         />

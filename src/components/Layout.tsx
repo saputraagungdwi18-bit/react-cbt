@@ -29,6 +29,7 @@ import {
   Moon,
   Monitor,
   Settings,
+  ClipboardList,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { btnCls, inputCls } from "./ui";
@@ -81,10 +82,10 @@ const NAV: NavItem[] = [
   },
   { to: "/rekap", label: "Rekap Nilai", icon: FileSpreadsheet },
   {
-    to: "/pengawasan",
-    label: "Pengawasan",
-    icon: ClipboardCheck,
-    teacherKey: "menu_pengawasan_guru",
+    to: "/pengawas-ujian",
+    label: "Pengawas Ujian",
+    icon: ClipboardList,
+    adminOnly: true,
   },
 ];
 
