@@ -25,9 +25,9 @@ type ExamOpt = {
 };
 
 type Msg = { ok: boolean; text: string };
-type LockedRow = { id: string; name: string; nis: string; leave: number };
+
 export default function LiveMonitorPage() {
-  const [, setUserId] = useState("");
+  const [userId, setUserId] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [ready, setReady] = useState(false);
   const [exams, setExams] = useState<ExamOpt[]>([]);
@@ -35,7 +35,6 @@ export default function LiveMonitorPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [msg, setMsg] = useState<Msg | null>(null);
-  const [lockedRows, setLockedRows] = useState<LockedRow[]>([]);
 
   // Admin melihat semua ujian. Guru hanya melihat ujian yang dibuatnya sendiri.
   const loadExams = useCallback(async () => {
@@ -85,41 +84,7 @@ export default function LiveMonitorPage() {
         text: "Tidak bisa memuat data: " + error.message,
       });
     setRows((data ?? []) as Row[]);
-
-    // Siswa yang terkunci karena keluar layar 3 kali
-    const { data: lk } = await supabase
-      .from("exam_attempts")
-      .select("id,leave_count,profiles(full_name,nis)")
-      .eq("exam_id", examId)
-      .eq("status", "locked");
-    setLockedRows(
-      ((lk ?? []) as any[]).map((x) => ({
-        id: x.id,
-        name: x.profiles?.full_name ?? "-",
-        nis: x.profiles?.nis ?? "-",
-        leave: x.leave_count ?? 0,
-      })),
-    );
   }, [examId]);
-
-  const unlock = async (id: string, name: string) => {
-    if (
-      !confirm(
-        `Buka akses ujian untuk ${name}? Hitungan keluar layar akan direset.`,
-      )
-    )
-      return;
-    const { error } = await supabase.rpc("unlock_attempt", {
-      p_attempt_id: id,
-    });
-    if (error)
-      return setMsg({
-        ok: false,
-        text: "Gagal membuka akses: " + error.message,
-      });
-    setMsg({ ok: true, text: `Akses ujian ${name} dibuka.` });
-    load();
-  };
 
   // Realtime: perubahan attempt, jawaban, atau log keluar memicu muat ulang
   useEffect(() => {
@@ -183,24 +148,34 @@ export default function LiveMonitorPage() {
     load();
   };
 
-  // Umumkan / sembunyikan nilai (berlaku juga untuk siswa yang sudah mengumpulkan)
+  // Nilai terlihat siswa hanya jika diumumkan DAN diizinkan
+  const nilaiTampil = !!(
+    current?.show_score_to_student && current?.score_published
+  );
+
+  // Tampilkan / sembunyikan nilai. Saat ditampilkan, siswa langsung bisa melihat nilai.
   const togglePublish = async () => {
     if (!current) return;
-    const next = !current.score_published;
+    const next = !nilaiTampil;
     const text = next
-      ? 'Umumkan nilai? Siswa yang sudah mengumpulkan akan melihat nilainya jika opsi "Izinkan siswa melihat nilai" aktif.'
-      : "Sembunyikan nilai? Siswa tidak akan melihat nilai sampai diumumkan kembali.";
+      ? "Tampilkan nilai? Siswa yang sudah mengumpulkan akan langsung bisa melihat nilainya."
+      : "Sembunyikan nilai? Siswa tidak akan melihat nilai sampai ditampilkan kembali.";
     if (!confirm(text)) return;
 
+    const patch = next
+      ? { score_published: true, show_score_to_student: true }
+      : { score_published: false };
     const { error } = await supabase
       .from("exams")
-      .update({ score_published: next })
+      .update(patch)
       .eq("id", examId);
     if (error) return setMsg({ ok: false, text: "Gagal: " + error.message });
 
     setMsg({
       ok: true,
-      text: next ? "Nilai diumumkan." : "Nilai disembunyikan.",
+      text: next
+        ? "Nilai ditampilkan dan dapat dilihat siswa."
+        : "Nilai disembunyikan.",
     });
     loadExams();
   };
@@ -249,9 +224,7 @@ export default function LiveMonitorPage() {
                 onClick={togglePublish}
                 disabled={!current}
               >
-                {current?.score_published
-                  ? "Sembunyikan Nilai"
-                  : "Umumkan Nilai"}
+                {nilaiTampil ? "Sembunyikan Nilai" : "Tampilkan Nilai"}
               </button>
               <button
                 className={btnCls("danger")}
@@ -333,32 +306,6 @@ export default function LiveMonitorPage() {
               </p>
             </div>
           </div>
-
-          {lockedRows.length > 0 && (
-            <Card title={`Siswa terkunci (${lockedRows.length})`}>
-              <ul className="divide-y divide-slate-100">
-                {lockedRows.map((x) => (
-                  <li
-                    key={x.id}
-                    className="flex items-center justify-between gap-4 py-3"
-                  >
-                    <div>
-                      <p className="font-medium text-slate-800">{x.name}</p>
-                      <p className="text-xs text-slate-400">
-                        {x.nis} • keluar layar {x.leave}/3
-                      </p>
-                    </div>
-                    <button
-                      className={btnCls()}
-                      onClick={() => unlock(x.id, x.name)}
-                    >
-                      Buka akses
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
 
           <Card>
             <div className="overflow-x-auto">
